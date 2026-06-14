@@ -1,0 +1,4 @@
+(executable
+  (name wlock)
+  (libraries core eio)
+  (preprocess (pps ppx_jane)))
