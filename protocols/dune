@@ -1,0 +1,12 @@
+(rule
+ (targets ext_session_lock_v1_proto.ml
+          ext_session_lock_v1_client.ml
+          ext_session_lock_v1_server.ml)
+ (deps ext-session-lock-v1.xml)
+ (action
+  (run wayland-scanner-ocaml %{deps})))
+
+(library
+ (name wlock_protocols)
+ (modules ext_session_lock_v1_proto ext_session_lock_v1_client)
+ (libraries wayland))
