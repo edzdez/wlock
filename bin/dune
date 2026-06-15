@@ -1,4 +1,4 @@
 (executable
   (name wlock)
-  (libraries core eio)
+  (libraries core core_unix core_unix.command_unix eio_main wayland wlock_protocols)
   (preprocess (pps ppx_jane)))
