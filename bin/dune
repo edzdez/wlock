@@ -1,4 +1,14 @@
 (executable
-  (name wlock)
-  (libraries core core_unix core_unix.command_unix eio_main wayland wlock_protocols)
-  (preprocess (pps ppx_jane)))
+ (name wlock)
+ (libraries
+  cairo2
+  core
+  core_unix
+  core_unix.command_unix
+  core_unix.time_ns_unix
+  eio_main
+  timezone
+  wayland
+  wlock_protocols)
+ (preprocess
+  (pps ppx_jane)))

@@ -15,7 +15,7 @@ type t =
   ; finish : Outcome.t -> unit
   }
 
-let acquire reg =
+let acquire_exn reg =
   let locked = ref false in
   let outcome, resolve = Eio.Promise.create () in
   let finish o =
@@ -46,13 +46,13 @@ let acquire reg =
   { proxy; outcome; locked; finish }
 ;;
 
-let unlock t =
-  match !(t.locked) with
+let unlock_exn { locked; proxy; finish; _ } =
+  match !locked with
   | true ->
-    Ext_session_lock_v1.unlock_and_destroy t.proxy;
-    t.finish Outcome.Done
+    Ext_session_lock_v1.unlock_and_destroy proxy;
+    finish Outcome.Done
   | false -> ()
 ;;
 
-let proxy t = t.proxy
-let await t = Eio.Promise.await t.outcome
+let proxy { proxy; _ } = proxy
+let await { outcome; _ } = Eio.Promise.await outcome

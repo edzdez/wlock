@@ -12,14 +12,22 @@ let make_output_handler () =
     method private on_name _ ~name:_ = ()
     method private on_description _ ~description:_ = ()
 
-    method private on_geometry
-      _ ~x:_ ~y:_ ~physical_width:_ ~physical_height:_ ~subpixel:_ ~make:_ ~model:_
+    method
+      private on_geometry
+      _
+      ~x:_
+      ~y:_
+      ~physical_width:_
+      ~physical_height:_
+      ~subpixel:_
+      ~make:_
+      ~model:_
       ~transform:_ =
       ()
   end
 ;;
 
-let bind_all reg =
+let bind_all_exn reg =
   let raw_registry = Registry.wl_registry reg in
   Registry.get reg "wl_output"
   |> List.map ~f:(fun { Registry.name; version } ->

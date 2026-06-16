@@ -1,7 +1,7 @@
 open! Core
 open Wayland
 
-let run ~bg env =
+let run_exn config env =
   Eio.Switch.run (fun sw ->
     let transport = Unix_transport.connect ~sw ~net:env#net () in
     let display = Client.connect ~sw transport in
@@ -15,18 +15,32 @@ let run ~bg env =
           method private on_format _ ~format:_ = ()
         end
     in
-    let lock = Lock.acquire reg in
-    let _surfaces =
-      List.map (Output.bind_all reg) ~f:(fun output ->
-        Surface.create
+    let lock = Lock.acquire_exn reg in
+    let surfaces =
+      List.map (Output.bind_all_exn reg) ~f:(fun output ->
+        Surface.create_exn
           ~compositor
           ~shm
-          ~bg
           ~lock:(Lock.proxy lock)
-          ~output:(Output.proxy output))
+          ~output:(Output.proxy output)
+          ~config)
     in
-    Keyboard.watch reg ~on_escape:(fun () -> Lock.unlock lock);
-    match Lock.await lock with
+    Keyboard.watch_exn reg ~on_escape:(fun () -> Lock.unlock_exn lock);
+    let outcome =
+      Eio.Fiber.first
+        (fun () -> Lock.await lock)
+        (fun () ->
+           let rec loop () =
+             List.iter surfaces ~f:(fun surface ->
+               try Surface.redraw_exn surface with
+               | exn ->
+                 eprint_s [%message "wlock: failed to redraw lock surface" (exn : exn)]);
+             Eio.Time.sleep env#clock 1.0;
+             loop ()
+           in
+           loop ())
+    in
+    match outcome with
     | Done ->
       Client.sync display;
       Client.stop display;
@@ -39,12 +53,22 @@ let run ~bg env =
 let () =
   Command.basic_or_error
     ~summary:"A simple Wayland screenlocker"
-    (let%map_open.Command bg =
+    (let%map_open.Command fg =
+       flag
+         "-fg"
+         (optional_with_default Color.white Color.arg_type)
+         ~doc:"COLOR foreground color"
+     and bg =
        flag
          "-bg"
          (optional_with_default Color.black Color.arg_type)
          ~doc:"COLOR background color"
+     and format =
+       flag
+         "-format"
+         (optional_with_default "%I:%M:%S %p" string)
+         ~doc:"STRING datetime format string"
      in
-     fun () -> run ~bg |> Eio_main.run)
+     fun () -> run_exn (Config.create ~fg ~bg ~format) |> Eio_main.run)
   |> Command_unix.run
 ;;

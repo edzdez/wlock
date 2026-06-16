@@ -1,27 +1,30 @@
 open! Core
 open Wayland
 
-let create ~shm ~width ~height ~color =
-  let width = Int32.to_int_exn width
-  and height = Int32.to_int_exn height in
-  let stride = width * 4 in
+type t =
+  { buffer : [ `V1 ] Wayland_client.Wl_buffer.t
+  ; image : Cairo.Surface.t
+  ; commit_pixels : unit -> unit (* flush cairo and blit into the shm mmap *)
+  }
+[@@deriving fields ~getters]
+
+let create_exn ~shm ~width ~height =
+  let stride = Cairo.Image.stride_for_width Cairo.Image.RGB24 width in
   let size = stride * height in
   let path, fd =
     Core_unix.mkstemp (Filename.concat (Sys.getenv_exn "XDG_RUNTIME_DIR") "wlock")
   in
   Core_unix.unlink path;
   Core_unix.ftruncate fd ~len:(Int64.of_int size);
-  let ba =
-    Core_unix.map_file fd Bigarray.char Bigarray.c_layout ~shared:true [| size |]
+  let data =
+    Core_unix.map_file fd Bigarray.int8_unsigned Bigarray.c_layout ~shared:true [| size |]
     |> Bigarray.array1_of_genarray
   in
-  for px = 0 to (width * height) - 1 do
-    let o = px * 4 in
-    Bigarray.Array1.set ba (o + 0) (Color.b color);
-    Bigarray.Array1.set ba (o + 1) (Color.g color);
-    Bigarray.Array1.set ba (o + 2) (Color.r color);
-    Bigarray.Array1.set ba (o + 3) '\000'
-  done;
+  let image = Cairo.Image.create Cairo.Image.RGB24 ~w:width ~h:height in
+  let commit_pixels () =
+    Cairo.Surface.flush image;
+    Bigarray.Array1.blit (Cairo.Image.get_data8 image) data
+  in
   let pool =
     Wayland_client.Wl_shm.create_pool
       shm
@@ -44,5 +47,7 @@ let create ~shm ~width ~height ~color =
   in
   Wayland_client.Wl_shm_pool.destroy pool;
   Core_unix.close fd;
-  buffer
+  { buffer; image; commit_pixels }
 ;;
+
+let commit_pixels_exn { commit_pixels; _ } = commit_pixels ()

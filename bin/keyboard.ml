@@ -29,7 +29,7 @@ let make_keyboard_handler ~on_escape =
   end
 ;;
 
-let watch reg ~on_escape =
+let watch_exn reg ~on_escape =
   let keyboard = ref None in
   ignore
     (Registry.bind

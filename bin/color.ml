@@ -26,3 +26,4 @@ let arg_type =
 ;;
 
 let black = create_exn ~r:0 ~g:0 ~b:0
+let white = create_exn ~r:255 ~g:255 ~b:255
