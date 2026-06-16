@@ -1,7 +1,7 @@
 open! Core
 open Wayland
 
-let run env =
+let run ~bg env =
   Eio.Switch.run (fun sw ->
     let transport = Unix_transport.connect ~sw ~net:env#net () in
     let display = Client.connect ~sw transport in
@@ -21,6 +21,7 @@ let run env =
         Surface.create
           ~compositor
           ~shm
+          ~bg
           ~lock:(Lock.proxy lock)
           ~output:(Output.proxy output))
     in
@@ -38,7 +39,12 @@ let run env =
 let () =
   Command.basic_or_error
     ~summary:"A simple Wayland screenlocker"
-    (let%map_open.Command () = return () in
-     fun () -> Eio_main.run run)
+    (let%map_open.Command bg =
+       flag
+         "-bg"
+         (optional_with_default Color.black Color.arg_type)
+         ~doc:"COLOR background color"
+     in
+     fun () -> run ~bg |> Eio_main.run)
   |> Command_unix.run
 ;;
