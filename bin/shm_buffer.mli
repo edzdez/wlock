@@ -7,6 +7,7 @@ val create_exn
   -> width:int
   -> height:int
   -> t
+
 val buffer : t -> [ `V1 ] Wayland_client.Wl_buffer.t
 val image : t -> Cairo.Surface.t
 val commit_pixels_exn : t -> unit

@@ -8,6 +8,8 @@ val create_exn
   -> shm:[< `V1 | `V2 ] Wayland_client.Wl_shm.t
   -> lock:[< `V1 ] Ext_session_lock_v1.t
   -> output:([ `Wl_output ], _, [ `Client ]) Proxy.t
+  -> password:Password.t
+  -> layout:string option ref
   -> config:Config.t
   -> t
 

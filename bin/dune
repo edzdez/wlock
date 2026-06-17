@@ -3,9 +3,12 @@
  (libraries
   cairo2
   core
+  core_kernel.vec
   core_unix
   core_unix.command_unix
   core_unix.time_ns_unix
+  ctypes
+  ctypes-foreign
   eio_main
   timezone
   wayland

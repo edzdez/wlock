@@ -13,7 +13,7 @@ let set_color cr color =
 let get_date () =
   let now = Time_ns.now () in
   let zone = force Timezone.local in
-  Time_ns_unix.format ~zone now "%A\t%D\t%r"
+  Time_ns_unix.format ~zone now "%A %D %T"
 ;;
 
 let get_prompt () =
@@ -30,11 +30,11 @@ let get_prompt () =
   [%string "%{user}@%{host}"]
 ;;
 
-let draw cr ~width ~height ~config =
+let draw cr ~width ~height ~password ~layout ~config =
   Cairo.rectangle cr 0. 0. ~w:(Float.of_int width) ~h:(Float.of_int height);
   set_color cr (Config.bg config);
   Cairo.fill cr;
-  Cairo.select_font_face cr "Noto Sans Mono" ~weight:Cairo.Bold;
+  Cairo.select_font_face cr (Config.font config) ~weight:Cairo.Bold;
   Cairo.set_font_size cr 24.;
   let date = get_date () in
   let date_ext = Cairo.text_extents cr date in
@@ -50,7 +50,20 @@ let draw cr ~width ~height ~config =
   Cairo.move_to
     cr
     ((Float.of_int width -. prompt_ext.width) /. 2.)
-    (((Float.of_int height -. prompt_ext.height) /. 2.) -. date_ext.height);
-  Cairo.show_text cr prompt
+    (((Float.of_int height -. prompt_ext.height) /. 2.) -. (1.5 *. prompt_ext.height));
+  Cairo.show_text cr prompt;
+  let dots = String.init (Password.length password) ~f:(fun _ -> '*') in
+  let dots_ext = Cairo.text_extents cr dots in
+  Cairo.move_to
+    cr
+    ((Float.of_int width -. dots_ext.width) /. 2.)
+    ((Float.of_int height -. dots_ext.height) /. 2.);
+  Cairo.show_text cr dots;
+  let kb_layout = Option.value layout ~default:"" in
+  let kb_layout_ext = Cairo.text_extents cr kb_layout in
+  Cairo.move_to
+    cr
+    ((Float.of_int width -. kb_layout_ext.width) /. 2.)
+    (((Float.of_int height -. kb_layout_ext.height) /. 2.) +. (1.5 *. prompt_ext.height));
+  Cairo.show_text cr kb_layout
 ;;
-(* TODO: show [*]s equal to the number of characters typed so far *)

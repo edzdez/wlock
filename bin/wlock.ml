@@ -16,6 +16,8 @@ let run_exn config env =
         end
     in
     let lock = Lock.acquire_exn reg in
+    let password = Password.create () in
+    let layout = ref None in
     let surfaces =
       List.map (Output.bind_all_exn reg) ~f:(fun output ->
         Surface.create_exn
@@ -23,18 +25,27 @@ let run_exn config env =
           ~shm
           ~lock:(Lock.proxy lock)
           ~output:(Output.proxy output)
+          ~password
+          ~layout
           ~config)
     in
-    Keyboard.watch_exn reg ~on_escape:(fun () -> Lock.unlock_exn lock);
+    let redraw_all () =
+      List.iter surfaces ~f:(fun surface ->
+        try Surface.redraw_exn surface with
+        | exn -> eprint_s [%message "failed to redraw lock surface" (exn : exn)])
+    in
+    Keyboard.watch_exn
+      reg
+      ~password
+      ~layout
+      ~on_submit:(fun () -> Lock.unlock_exn lock)
+      ~on_change:redraw_all;
     let outcome =
       Eio.Fiber.first
         (fun () -> Lock.await lock)
         (fun () ->
            let rec loop () =
-             List.iter surfaces ~f:(fun surface ->
-               try Surface.redraw_exn surface with
-               | exn ->
-                 eprint_s [%message "wlock: failed to redraw lock surface" (exn : exn)]);
+             redraw_all ();
              Eio.Time.sleep env#clock 1.0;
              loop ()
            in
@@ -63,7 +74,9 @@ let () =
          "-bg"
          (optional_with_default Color.black Color.arg_type)
          ~doc:"COLOR background color"
+     and font =
+       flag "-font" (optional_with_default "Noto Sans Mono" string) ~doc:"FONT font face"
      in
-     fun () -> run_exn (Config.create ~fg ~bg) |> Eio_main.run)
+     fun () -> run_exn (Config.create ~fg ~bg ~font) |> Eio_main.run)
   |> Command_unix.run
 ;;
