@@ -63,12 +63,7 @@ let () =
          "-bg"
          (optional_with_default Color.black Color.arg_type)
          ~doc:"COLOR background color"
-     and format =
-       flag
-         "-format"
-         (optional_with_default "%I:%M:%S %p" string)
-         ~doc:"STRING datetime format string"
      in
-     fun () -> run_exn (Config.create ~fg ~bg ~format) |> Eio_main.run)
+     fun () -> run_exn (Config.create ~fg ~bg) |> Eio_main.run)
   |> Command_unix.run
 ;;
