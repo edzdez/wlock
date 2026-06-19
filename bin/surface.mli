@@ -10,6 +10,7 @@ val create_exn
   -> output:([ `Wl_output ], _, [ `Client ]) Proxy.t
   -> password:Password.t
   -> layout:string option ref
+  -> status:Auth.Status.t ref
   -> config:Config.t
   -> t
 

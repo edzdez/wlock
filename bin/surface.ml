@@ -14,7 +14,7 @@ let make_surface_handler () =
   end
 ;;
 
-let create_exn ~compositor ~shm ~lock ~output ~password ~layout ~config =
+let create_exn ~compositor ~shm ~lock ~output ~password ~layout ~status ~config =
   let wl_surface =
     Wayland_client.Wl_compositor.create_surface compositor (make_surface_handler ())
   in
@@ -24,7 +24,7 @@ let create_exn ~compositor ~shm ~lock ~output ~password ~layout ~config =
     | None -> ()
     | Some (width, height, frame) ->
       let cr = Cairo.create (Shm_buffer.image frame) in
-      Render.draw cr ~width ~height ~password ~layout:!layout ~config;
+      Render.draw cr ~width ~height ~password ~layout:!layout ~status:!status ~config;
       Shm_buffer.commit_pixels_exn frame;
       Wayland_client.Wl_surface.attach
         wl_surface

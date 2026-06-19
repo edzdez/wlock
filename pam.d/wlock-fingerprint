@@ -1,0 +1,8 @@
+# Install to /etc/pam.d/wlock-fingerprint (needs root):
+#   sudo install -m 644 pam.d/wlock-fingerprint /etc/pam.d/wlock-fingerprint
+#
+# Fingerprint-only stack, run as its own PAM conversation in parallel with the
+# password one (see pam.d/wlock). Requires fprintd + an enrolled finger:
+#   fprintd-enroll
+auth     required  pam_fprintd.so
+account  required  pam_unix.so

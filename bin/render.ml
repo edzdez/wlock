@@ -30,7 +30,7 @@ let get_prompt () =
   [%string "%{user}@%{host}"]
 ;;
 
-let draw cr ~width ~height ~password ~layout ~config =
+let draw cr ~width ~height ~password ~layout ~status ~config =
   Cairo.rectangle cr 0. 0. ~w:(Float.of_int width) ~h:(Float.of_int height);
   set_color cr (Config.bg config);
   Cairo.fill cr;
@@ -41,7 +41,7 @@ let draw cr ~width ~height ~password ~layout ~config =
   Cairo.move_to
     cr
     ((Float.of_int width -. date_ext.width) /. 2.)
-    (((Float.of_int height -. date_ext.height) /. 2.) -. (2. *. date_ext.height));
+    (((Float.of_int height -. date_ext.height) /. 2.) -. (1.75 *. date_ext.height));
   set_color cr (Config.fg config);
   Cairo.show_text cr date;
   Cairo.set_font_size cr 16.;
@@ -52,18 +52,27 @@ let draw cr ~width ~height ~password ~layout ~config =
     ((Float.of_int width -. prompt_ext.width) /. 2.)
     (((Float.of_int height -. prompt_ext.height) /. 2.) -. (1.5 *. prompt_ext.height));
   Cairo.show_text cr prompt;
-  let dots = String.init (Password.length password) ~f:(fun _ -> '*') in
-  let dots_ext = Cairo.text_extents cr dots in
-  Cairo.move_to
-    cr
-    ((Float.of_int width -. dots_ext.width) /. 2.)
-    ((Float.of_int height -. dots_ext.height) /. 2.);
-  Cairo.show_text cr dots;
   let kb_layout = Option.value layout ~default:"" in
   let kb_layout_ext = Cairo.text_extents cr kb_layout in
   Cairo.move_to
     cr
     ((Float.of_int width -. kb_layout_ext.width) /. 2.)
     (((Float.of_int height -. kb_layout_ext.height) /. 2.) +. (1.5 *. prompt_ext.height));
-  Cairo.show_text cr kb_layout
+  Cairo.show_text cr kb_layout;
+  let feedback =
+    match status with
+    | Auth.Status.Idle -> String.init (Password.length password) ~f:(fun _ -> '*')
+    | Verifying ->
+      set_color cr (Config.verifying_fg config);
+      "Verifying..."
+    | Failed ->
+      set_color cr (Config.failure_fg config);
+      "Failed!"
+  in
+  let feedback_ext = Cairo.text_extents cr feedback in
+  Cairo.move_to
+    cr
+    ((Float.of_int width -. feedback_ext.width) /. 2.)
+    ((Float.of_int height -. feedback_ext.height) /. 2.);
+  Cairo.show_text cr feedback
 ;;

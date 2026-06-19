@@ -1,0 +1,8 @@
+# Install to /etc/pam.d/wlock (needs root):
+#   sudo install -m 644 pam.d/wlock /etc/pam.d/wlock
+#
+# Single-method (password only) on purpose: wlock runs each auth method as its
+# own PAM conversation in parallel, so this stack must NOT include pam_fprintd
+# (that would run sequentially). Fingerprint gets its own service later.
+auth     required  pam_unix.so
+account  required  pam_unix.so
