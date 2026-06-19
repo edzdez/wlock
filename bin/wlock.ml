@@ -36,7 +36,7 @@ let run config env =
               ~shm
               ~lock:(Lock.proxy lock)
               ~output:(Output.proxy output)
-              ~scale:(Output.scale output)
+              ~scale:(fun () -> Output.scale output)
               ~password
               ~layout
               ~status
@@ -50,7 +50,7 @@ let run config env =
           try Surface.destroy_exn surface with
           | exn -> eprint_s [%message "failed to destroy lock surface" (exn : exn)]));
     Client.sync display;
-    let submitted = Eio.Stream.create 16 in
+    let submitted = Eio.Stream.create 128 in
     Keyboard.watch_exn
       reg
       ~password

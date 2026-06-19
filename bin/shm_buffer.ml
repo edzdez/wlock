@@ -12,7 +12,10 @@ let create_exn ~shm ~width ~height =
   let stride = Cairo.Image.stride_for_width Cairo.Image.RGB24 width in
   let size = stride * height in
   let path, fd =
-    Core_unix.mkstemp (Filename.concat (Sys.getenv_exn "XDG_RUNTIME_DIR") "wlock")
+    try
+      Core_unix.mkstemp (Filename.concat (Sys.getenv_exn "XDG_RUNTIME_DIR") "wlock")
+    with
+    | exn -> raise_s [%message "failed to create shared memory buffer" (exn : exn)]
   in
   Core_unix.unlink path;
   Core_unix.ftruncate fd ~len:(Int64.of_int size);

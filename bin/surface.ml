@@ -21,11 +21,28 @@ let create_exn ~compositor ~shm ~lock ~output ~scale ~password ~layout ~status ~
   let wl_surface =
     Wayland_client.Wl_compositor.create_surface compositor (make_surface_handler ())
   in
-  let current = ref None in
+  let size = ref None in
+  let frame = ref None in
+  let destroy_frame () =
+    Option.iter !frame ~f:(fun (_, f) ->
+      Wayland_client.Wl_buffer.destroy (Shm_buffer.buffer f))
+  in
   let redraw () =
-    match !current with
+    match !size with
     | None -> ()
-    | Some (width, height, scale, frame) ->
+    | Some (width, height) ->
+      let scale = scale () in
+      let frame =
+        match !frame with
+        | Some (s, f) when s = scale -> f
+        | _ ->
+          destroy_frame ();
+          let f =
+            Shm_buffer.create_exn ~shm ~width:(width * scale) ~height:(height * scale)
+          in
+          frame := Some (scale, f);
+          f
+      in
       let cr = Cairo.create (Shm_buffer.image frame) in
       Cairo.scale cr (Float.of_int scale) (Float.of_int scale);
       Render.draw cr ~width ~height ~password ~layout:!layout ~status:!status ~config;
@@ -49,13 +66,12 @@ let create_exn ~compositor ~shm ~lock ~output ~scale ~password ~layout ~status ~
   let configure ~width ~height =
     let width = Int32.to_int_exn width
     and height = Int32.to_int_exn height in
-    (match !current with
-     | Some (w, h, s, _) when w = width && h = height && s = scale -> ()
+    (match !size with
+     | Some (w, h) when w = width && h = height -> ()
      | _ ->
-       let frame =
-         Shm_buffer.create_exn ~shm ~width:(width * scale) ~height:(height * scale)
-       in
-       current := Some (width, height, scale, frame));
+       destroy_frame ();
+       frame := None;
+       size := Some (width, height));
     redraw ()
   in
   let lock_surface =
@@ -72,8 +88,7 @@ let create_exn ~compositor ~shm ~lock ~output ~scale ~password ~layout ~status ~
       ~output
   in
   let destroy () =
-    Option.iter !current ~f:(fun (_, _, _, frame) ->
-      Wayland_client.Wl_buffer.destroy (Shm_buffer.buffer frame));
+    destroy_frame ();
     Ext_session_lock_surface_v1.destroy lock_surface;
     Wayland_client.Wl_surface.destroy wl_surface
   in
