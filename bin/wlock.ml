@@ -152,6 +152,8 @@ let () =
          ~doc:"COLOR background color"
      and font =
        flag "-font" (optional_with_default "Noto Sans Mono" string) ~doc:"FONT font face"
+     and prompt =
+       flag "-prompt" (optional_with_default "Password:" string) ~doc:"STRING prompt"
      and pam_service =
        flag
          "-pam-service"
@@ -171,6 +173,7 @@ let () =
             ~failure_fg
             ~bg
             ~font
+            ~prompt
             ~pam_service
             ~fingerprint_service)
        |> Eio_main.run)

@@ -18,9 +18,10 @@ A simple Wayland screenlocker
   [-fg COLOR]                . foreground color
   [-fingerprint-service SERVICE]
                              . enable fingerprint via this PAM service (e.g.
-                               wlock-fingerprint)
+wlock-fingerprint)
   [-font FONT]               . font face
   [-pam-service SERVICE]     . PAM service name (default: wlock)
+  [-prompt STRING]           . prompt
   [-verifying-fg COLOR]      . foreground color
   [-build-info]              . print info about this build and exit
   [-version]                 . print the version of this build and exit

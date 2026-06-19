@@ -16,20 +16,6 @@ let get_date () =
   Time_ns_unix.format ~zone now "%A %D %T"
 ;;
 
-let get_prompt () =
-  let user =
-    match Sys.getenv "USER" with
-    | Some user -> user
-    | None -> "user"
-  in
-  let host =
-    match Sys.getenv "HOSTNAME" with
-    | Some host -> host
-    | None -> "hostname"
-  in
-  [%string "%{user}@%{host}"]
-;;
-
 let draw cr ~width ~height ~password ~layout ~status ~config =
   Cairo.rectangle cr 0. 0. ~w:(Float.of_int width) ~h:(Float.of_int height);
   set_color cr (Config.bg config);
@@ -45,7 +31,7 @@ let draw cr ~width ~height ~password ~layout ~status ~config =
   set_color cr (Config.fg config);
   Cairo.show_text cr date;
   Cairo.set_font_size cr 16.;
-  let prompt = get_prompt () in
+  let prompt = Config.prompt config in
   let prompt_ext = Cairo.text_extents cr prompt in
   Cairo.move_to
     cr
