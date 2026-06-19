@@ -1,11 +1,8 @@
 open! Core
-open Wayland
 
-(** Bind the seat's keyboard and feed typed characters into [password]. Calls
-    [on_change] whenever the password changes (Backspace/Escape/text) and
-    [on_submit] when Enter is pressed. *)
+(** Bind the seat's keyboard and feed typed characters into [password]. *)
 val watch_exn
-  :  Registry.t
+  :  Wayland.Registry.t
   -> password:Password.t
   -> layout:string option ref
   -> on_submit:(unit -> unit)

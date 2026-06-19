@@ -1,7 +1,7 @@
 open! Core
 open Wayland
 
-let run_exn config env =
+let run config env =
   Eio.Switch.run (fun sw ->
     let transport = Unix_transport.connect ~sw ~net:env#net () in
     let display = Client.connect ~sw transport in
@@ -20,41 +20,53 @@ let run_exn config env =
     let password = Password.create () in
     let layout = ref None in
     let status = ref Auth.Status.Idle in
-    let surfaces =
-      List.map (Output.bind_all_exn reg) ~f:(fun output ->
-        Surface.create_exn
-          ~compositor
-          ~shm
-          ~lock:(Lock.proxy lock)
-          ~output:(Output.proxy output)
-          ~password
-          ~layout
-          ~status
-          ~config)
-    in
+    let surfaces = Int32.Table.create () in
     let redraw_all () =
-      List.iter surfaces ~f:(fun surface ->
+      Hashtbl.iter surfaces ~f:(fun surface ->
         try Surface.redraw_exn surface with
         | exn -> eprint_s [%message "failed to redraw lock surface" (exn : exn)])
     in
+    Output.track_exn
+      (Client.wl_display display)
+      ~on_added:(fun output ->
+        try
+          let surface =
+            Surface.create_exn
+              ~compositor
+              ~shm
+              ~lock:(Lock.proxy lock)
+              ~output:(Output.proxy output)
+              ~scale:(Output.scale output)
+              ~password
+              ~layout
+              ~status
+              ~config
+          in
+          Hashtbl.set surfaces ~key:(Output.name output) ~data:surface
+        with
+        | exn -> eprint_s [%message "failed to create lock surface" (exn : exn)])
+      ~on_removed:(fun name ->
+        Option.iter (Hashtbl.find_and_remove surfaces name) ~f:(fun surface ->
+          try Surface.destroy_exn surface with
+          | exn -> eprint_s [%message "failed to destroy lock surface" (exn : exn)]));
+    Client.sync display;
     let submitted = Eio.Stream.create 16 in
     Keyboard.watch_exn
       reg
       ~password
       ~layout
-      ~on_submit:(fun () ->
-        (* Snapshot (and zero) the buffer now: verification can take ~2s (pam_unix
-           fail delay), and anything typed during it must not be wiped by a later
-           failure. *)
-        Eio.Stream.add submitted (Password.take_secret password))
+      ~on_submit:(fun () -> Eio.Stream.add submitted (Password.take_secret password))
       ~on_change:(fun () ->
         status := Auth.Status.Idle;
         redraw_all ());
-    (* Authenticators race the lock: the first PAM success unlocks. Password runs
-       on each Enter; a failed attempt clears the field. Fingerprint will slot in
-       here as another fiber. *)
+    let tick_clock () =
+      while true do
+        redraw_all ();
+        Eio.Time.sleep env#clock 1.0
+      done
+    in
     let authenticate_password () =
-      let rec loop () =
+      while true do
         let attempt = Eio.Stream.take submitted in
         status := Auth.Status.Verifying;
         redraw_all ();
@@ -70,28 +82,18 @@ let run_exn config env =
               with
               | Eio.Cancel.Cancelled _ as cancel -> raise cancel
               | exn ->
-                eprint_s [%message "wlock: PAM error" (exn : exn)];
+                eprint_s [%message "PAM error" (exn : exn)];
                 false)
         in
-        if succeeded
-        then Lock.unlock_exn lock
-        else (
+        match succeeded with
+        | true -> Lock.unlock_exn lock
+        | false ->
           status := Auth.Status.Failed;
-          redraw_all ());
-        loop ()
-      in
-      loop ()
-    in
-    let tick_clock () =
-      let rec loop () =
-        redraw_all ();
-        Eio.Time.sleep env#clock 1.0;
-        loop ()
-      in
-      loop ()
+          redraw_all ()
+      done
     in
     let authenticate_fingerprint ~service () =
-      let rec loop () =
+      while true do
         let succeeded =
           try Auth.check_fingerprint_exn ~service ~user with
           | Eio.Cancel.Cancelled _ as cancel -> raise cancel
@@ -99,13 +101,10 @@ let run_exn config env =
             eprint_s [%message "wlock: fingerprint PAM error" (exn : exn)];
             false
         in
-        if succeeded
-        then Lock.unlock_exn lock
-        else (* failed swipe / no reader: pause so we don't spin *)
-          Eio.Time.sleep env#clock 1.0;
-        loop ()
-      in
-      loop ()
+        match succeeded with
+        | true -> Lock.unlock_exn lock
+        | false -> Eio.Time.sleep env#clock 1.0
+      done
     in
     let authenticators =
       let fingerprint =
@@ -115,22 +114,17 @@ let run_exn config env =
       in
       tick_clock :: authenticate_password :: fingerprint
     in
-    let outcome =
-      Eio.Fiber.first
-        (fun () -> Lock.await lock)
-        (fun () ->
-           Eio.Fiber.all authenticators;
-           (* The fibers above loop forever; only [Lock.await] resolves the race. *)
-           assert false)
+    List.iter authenticators ~f:(Eio.Fiber.fork ~sw);
+    let code =
+      match Lock.await lock with
+      | Done ->
+        Client.sync display;
+        0
+      | Denied ->
+        eprint_s [%message "failed to lock session"];
+        1
     in
-    match outcome with
-    | Done ->
-      Client.sync display;
-      Client.stop display;
-      Ok ()
-    | Denied ->
-      Client.stop display;
-      Or_error.error_s [%message "failed to lock session"])
+    Stdlib.exit code)
 ;;
 
 let () =
@@ -170,7 +164,7 @@ let () =
          ~doc:"SERVICE enable fingerprint via this PAM service (e.g. wlock-fingerprint)"
      in
      fun () ->
-       run_exn
+       run
          (Config.create
             ~fg
             ~verifying_fg

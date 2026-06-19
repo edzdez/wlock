@@ -1,14 +1,11 @@
 open! Core
 
-(* The secret lives in one pre-allocated buffer we can zero on clear, rather than
-   scattered immutable strings that linger in the heap. [capacity] caps the length;
-   longer input is dropped. *)
 let capacity = 1024
 
 type t =
   { bytes : Bytes.t
-  ; mutable length : int (* bytes used *)
-  ; mutable chars : int (* characters typed (one per keystroke), for the dots *)
+  ; mutable length : int
+  ; mutable chars : int
   }
 
 let create () = { bytes = Bytes.make capacity '\000'; length = 0; chars = 0 }
